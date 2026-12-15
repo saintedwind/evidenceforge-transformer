@@ -15,7 +15,7 @@ from .retrieval import CANDIDATE_DEPTH, SearchIndex, rrf
 
 
 def metrics(ranked: dict[str, list[str]], qrels: dict[str, dict[str, int]]) -> dict[str, float]:
-    """Macro-averaged retrieval scores on queries with positive judgments."""
+    """Macro-averaged retrieval scores on queries with positive judgments. Nonpositive grades earn zero gain."""
     recalls, ndcgs, mrrs = [], [], []
     for query_id, judgments in qrels.items():
         relevant = {doc_id for doc_id, grade in judgments.items() if grade > 0}
@@ -24,10 +24,10 @@ def metrics(ranked: dict[str, list[str]], qrels: dict[str, dict[str, int]]) -> d
         docs = list(dict.fromkeys(ranked.get(query_id, [])))
         recalls.append(len(set(docs[:5]) & relevant) / len(relevant))
         dcg = sum(
-            (2 ** judgments.get(doc_id, 0) - 1) / math.log2(rank + 2)
+            (2 ** max(0, judgments.get(doc_id, 0)) - 1) / math.log2(rank + 2)
             for rank, doc_id in enumerate(docs[:10])
         )
-        ideal = sorted(judgments.values(), reverse=True)[:10]
+        ideal = sorted((judgments[doc_id] for doc_id in relevant), reverse=True)[:10]
         idcg = sum((2**grade - 1) / math.log2(rank + 2) for rank, grade in enumerate(ideal))
         ndcgs.append(dcg / idcg)
         mrrs.append(
