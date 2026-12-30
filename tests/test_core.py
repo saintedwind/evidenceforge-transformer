@@ -29,6 +29,24 @@ def data():
     return path
 
 
+@pytest.mark.parametrize(
+    ("filename", "row", "error"),
+    [
+        ("queries.jsonl", 0, "duplicate query ID"),
+        ("qrels/test.tsv", 1, "duplicate judgment"),
+    ],
+)
+def test_duplicate_benchmark_records_are_rejected(data, tmp_path, filename, row, error):
+    (tmp_path / "qrels").mkdir()
+    for name in ("queries.jsonl", "qrels/test.tsv"):
+        lines = (data / name).read_text(encoding="utf-8").splitlines()
+        if name == filename:
+            lines.append(lines[row])
+        (tmp_path / name).write_text("\n".join(lines), encoding="utf-8")
+    with pytest.raises(ValueError, match=error):
+        read_queries(tmp_path)
+
+
 @pytest.fixture(scope="session")
 def official_query(data):
     queries, qrels = read_queries(data)
