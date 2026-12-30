@@ -44,11 +44,20 @@ def metrics(ranked: dict[str, list[str]], qrels: dict[str, dict[str, int]]) -> d
 
 def read_queries(data: Path) -> tuple[dict[str, str], dict[str, dict[str, int]]]:
     with (data / "queries.jsonl").open(encoding="utf-8") as source:
-        queries = {row["_id"]: row["text"] for row in map(json.loads, source)}
+        queries: dict[str, str] = {}
+        for record in map(json.loads, source):
+            query_id = record["_id"]
+            if query_id in queries:
+                raise ValueError(f"duplicate query ID: {query_id}")
+            queries[query_id] = record["text"]
     qrels: dict[str, dict[str, int]] = {}
     with (data / "qrels/test.tsv").open(encoding="utf-8", newline="") as source:
         for row in csv.DictReader(source, delimiter="\t"):
-            qrels.setdefault(row["query-id"], {})[row["corpus-id"]] = int(row["score"])
+            query_id, doc_id = row["query-id"], row["corpus-id"]
+            judgments = qrels.setdefault(query_id, {})
+            if doc_id in judgments:
+                raise ValueError(f"duplicate judgment for query {query_id} and document {doc_id}")
+            judgments[doc_id] = int(row["score"])
     if not qrels or set(qrels) - queries.keys():
         raise ValueError("test judgments are empty or reference unknown queries")
     return queries, qrels
